@@ -27,7 +27,9 @@ void platLoadSaves(Data& d, Progress&) { int i = 0; for (auto& g : d.games) { Sa
 void platSpace(Data& d) { d.sdTotal = 90 * G; d.sdFree = 43 * G; d.nandTotal = 26 * G; d.nandFree = 21 * G; }
 struct FG { uint64_t id; const char* n; double b, p, c; bool nand; };
 static const std::vector<FG> ALL = {{1,"DOOM",14,8.3,0,0},{2,"Minecraft Dungeons",3.2,4.3,.4,0},{3,"Super Mario Odyssey™",5.2,.36,0,0},{4,"Quake II",2.7,.36,0,0},{5,"Portal",2.7,0,0,0},{6,"QUAKE",1.3,.32,0,0},{7,"Un jeu avec un nom vraiment très très long pour vérifier que le texte est bien coupé à la fin",.5,0,0,1}};
-static std::vector<FG> FGS = ALL; static std::vector<Target> deleted; static uint32_t failWith = 0;
+static std::vector<FG> FGS = ALL; static std::vector<Target> deleted; static uint32_t failWith = 0, runFail = 0; static std::string ranNro; static uint64_t ranGame = 0;
+uint32_t platLaunchNro(const std::string& p) { if (runFail) return runFail; if (!validNro(p)) return ERR_NRO; ranNro = p; return 0; }
+uint32_t platLaunchGame(uint64_t id) { if (runFail) return runFail; ranGame = id; return 0; }
 void platLoadGames(Data& d, Progress&) {
     for (auto& x : FGS) { Game g; g.id = x.id; for (auto& q : g.names) q = x.n; g.base = x.b * G; g.patch = x.p * G; g.dlc = x.c * G; (x.nand ? g.nand : g.sd) = g.total(); if (x.id % 2) g.icon = jpg; if (!x.nand) { d.sdBase += g.base; d.sdPatch += g.patch; d.sdDlc += g.dlc; } d.games.push_back(g); }
 }
@@ -77,7 +79,7 @@ int main(int c, char** v) {
     App a; a.r = R; a.set = loadSettings(); a.applyTheme(); a.startScan(); a.draw(); while (!a.ready) SDL_Delay(1); a.update(Input()); assert(a.data);
     Data& d = *a.data; printf("TREE %llu FILES %u\n", (unsigned long long)d.root.size, a.prog.files.load());
     auto press = [&](bool Input::*b) { Input q; q.*b = true; a.update(q); };
-    auto settle = [&] { for (int n = 0; a.dlg == App::D_BUSY || a.next; n++) { SDL_Delay(1); Input q; if (n > 20 && a.dlg != App::D_BUSY && a.dlg != App::D_NONE) { assert(a.dlg == App::D_PICK || a.dlg == App::D_MSG); q.b = true; } a.update(q); if (n > 3000) { printf("BLOQUE dlg=%d rc=%x\n", a.dlg, a.opRc); fflush(stdout); _Exit(3); } } };
+    auto settle = [&] { for (int n = 0; a.dlg == App::D_BUSY || a.next; n++) { SDL_Delay(1); Input q; if (n > 20 && a.dlg != App::D_BUSY && a.dlg != App::D_NONE) { assert(a.dlg == App::D_PICK || a.dlg == App::D_MSG || a.dlg == App::D_ACT); q.b = true; } a.update(q); if (n > 3000) { printf("BLOQUE dlg=%d rc=%x\n", a.dlg, a.opRc); fflush(stdout); _Exit(3); } } };
     auto go = [&](int t) { a.setTab(t); a.side = false; a.lists[t] = List(); };
     auto sh = [&](const char* n) { for (int i = 0; i < 12; i++) a.draw(); shot(a, out + "/" + n + ".png"); };
     // chaque catégorie : somme exacte, et ouverture du bon contenu
@@ -100,7 +102,17 @@ int main(int c, char** v) {
     go(T_GAMES); sh("5-jeux"); go(T_SAVES); sh("6-sauvegardes"); go(T_BREW); sh("7-homebrew"); go(T_FILES); sh("8-fichiers"); go(T_SET); sh("9-reglages");
     // homebrew -> dossier, retour jusqu'au menu
     go(T_BREW); for (size_t i = 0; i < d.brew.size(); i++) if (d.brew[i].parts.back() == "DBI") a.lists[T_BREW].sel = i;
-    press(&Input::a); assert(a.tab == T_FILES && a.dir.size() == 2 && a.dir[1] == "DBI"); press(&Input::b); press(&Input::b); assert(a.dir.empty() && !a.side); press(&Input::b); assert(a.side);
+    press(&Input::a); assert(a.dlg == App::D_ACT && a.opts.size() == 3); sh("15-lancer"); press(&Input::down); press(&Input::a); assert(a.dlg == App::D_NONE && ranNro.empty() && a.tab == T_FILES && a.dir.size() == 2 && a.dir[1] == "DBI"); press(&Input::b); press(&Input::b); assert(a.dir.empty() && !a.side); press(&Input::b); assert(a.side);
+    // lancement : .nro seul, .nro abîmé, annulation, depuis Fichiers, jeu, erreurs
+    go(T_BREW); auto pick = [&](const char* n) { for (size_t i = 0; i < a.data->brew.size(); i++) if (a.data->brew[i].parts.back() == n) a.lists[T_BREW].sel = i; };
+    pick("sys-clk-manager.nro"); press(&Input::a); assert(a.opts.size() == 2); press(&Input::down); press(&Input::a); assert(a.dlg == App::D_NONE && ranNro.empty() && !a.quit);
+    press(&Input::a); press(&Input::b); assert(ranNro.empty() && !a.quit); press(&Input::a); press(&Input::a); assert(a.quit && ranNro == "/switch/sys-clk-manager.nro"); a.quit = false; ranNro.clear();
+    pick("PPSSPP.nro"); press(&Input::a); press(&Input::a); assert(!a.quit && ranNro.empty() && a.dlg == App::D_MSG && a.dInfo == tr(S_E_NRO)); sh("16-erreur"); press(&Input::a);
+    pick("vide"); press(&Input::a); assert(a.dlg == App::D_NONE && a.tab == T_FILES && a.dir.back() == "vide");
+    a.showDir({"switch"}); for (size_t i = 0; i < a.files.size(); i++) if (a.files[i].n->name == "sys-clk-manager.nro") a.lists[T_FILES].sel = i;
+    press(&Input::a); assert(a.dlg == App::D_ACT); press(&Input::a); assert(a.quit && ranNro == "/switch/sys-clk-manager.nro"); a.quit = false;
+    go(T_GAMES); press(&Input::a); assert(a.dlg == App::D_ACT && !ranGame); press(&Input::a); assert(ranGame == a.data->games[0].id && !a.quit && a.dlg == App::D_NONE);
+    runFail = 0x1234; press(&Input::a); press(&Input::a); assert(a.dlg == App::D_MSG && !a.quit); press(&Input::a); runFail = ERR_LOADER; go(T_BREW); pick("sys-clk-manager.nro"); press(&Input::a); press(&Input::a); assert(!a.quit && a.dInfo == tr(S_E_LOADER)); press(&Input::a); runFail = 0; a.leaveCat();
     // réglages : chaque choix est enregistré
     go(T_SET); a.lists[T_SET].sel = 1; press(&Input::a); assert(a.dlg == App::D_PICK); sh("10-choix"); a.dsel = 1; press(&Input::a); assert(a.set.theme == 0 && loadSettings().theme == 0);
     a.lists[T_SET].sel = 3; press(&Input::a); a.dsel = 2; press(&Input::a); assert(loadSettings().start == 2); a.lists[T_SET].sel = 4; press(&Input::a); assert(a.dlg == App::D_NONE && loadSettings().hidden == 0);

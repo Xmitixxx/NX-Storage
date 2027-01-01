@@ -21,6 +21,7 @@ See what is filling up your Nintendo Switch: games, updates, DLC, save data, hom
 - Save data and cache size per game (view only).
 - Homebrew list with real names and icons, and a folder browser.
 - Sort by largest, smallest or name.
+- Launch homebrew apps (`.nro`) and installed games.
 - Delete files, folders, homebrew or whole games, always with a confirmation.
 - Light and dark themes (follows the console), in English, French, Spanish and German.
 
@@ -68,5 +69,7 @@ NX Storage montre ce qui prend de la place sur ta Switch : jeux, mises à jour, 
 **Installation :** télécharge `NXStorage.nro` depuis la [dernière version](../../releases/latest), copie-le dans le dossier `switch` de ta carte SD, puis lance-le depuis le menu homebrew (maintiens **R** en ouvrant un jeu).
 
 **Avant de supprimer :** il n'y a pas de corbeille, tout effacement est définitif. Les sauvegardes sont gardées quand tu supprimes un jeu, mais fais-en une copie avant. Supprimer seulement une mise à jour n'est pas possible, et c'est voulu : dans une ancienne version, le jeu de base perdait son ticket et ne démarrait plus.
+
+**Lancer :** choisis un jeu, un homebrew ou un fichier `.nro`, appuie sur **A**, puis sur « Lancer ».
 
 La langue se change dans **Réglages**.

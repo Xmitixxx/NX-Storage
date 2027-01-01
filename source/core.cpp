@@ -78,6 +78,7 @@ void categorize(Data& d) {
 }
 
 // Nom et icône lus à la fin du .nro (section ASET), comme le fait le menu homebrew.
+bool validNro(const std::string& path) { uint8_t h[0x1C]; return platRead(path, 0, h, sizeof h) && !memcmp(h + 0x10, "NRO0", 4); }
 static void readNro(const std::string& path, Brew& b) {
     auto u32at = [](const uint8_t* p) { uint32_t v; memcpy(&v, p, 4); return v; }; auto u64at = [](const uint8_t* p) { uint64_t v; memcpy(&v, p, 8); return v; };
     uint8_t h[0x1C], a[0x38];
@@ -100,7 +101,7 @@ void listBrew(Data& d, Progress& p) {
             if (!strcasecmp(c.name.substr(0, c.name.size() - 4).c_str(), n.name.c_str())) { best = &c; break; }
             if (!best || c.size > best->size) best = &c;
         }
-        if (best) readNro(joinPath(b.parts) + (n.dir ? "/" + best->name : ""), b);
+        if (best) { b.nro = joinPath(b.parts) + (n.dir ? "/" + best->name : ""); readNro(b.nro, b); }
         d.brew.push_back(std::move(b));
     };
     for (auto& c : d.root.children) {

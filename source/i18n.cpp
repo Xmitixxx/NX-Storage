@@ -92,6 +92,12 @@ static const char* const T[S_COUNT][L_COUNT] = {
     {"Choisir", "Select", "Elegir", "Auswählen"},
     {"Version", "Version", "Versión", "Version"},
     {"Cette place n'appartient à aucun fichier. La carte SD est découpée en blocs, et un petit fichier occupe toujours un bloc entier. C'est normal, il n'y a rien à nettoyer.", "This space does not belong to any file. The SD card is divided into blocks, and a small file always takes up a whole block. This is normal, there is nothing to clean up.", "Este espacio no pertenece a ningún archivo. La tarjeta SD se divide en bloques y un archivo pequeño siempre ocupa un bloque entero. Es normal, no hay nada que limpiar.", "Dieser Platz gehört zu keiner Datei. Die SD-Karte ist in Blöcke unterteilt, und eine kleine Datei belegt immer einen ganzen Block. Das ist normal, es gibt nichts aufzuräumen."},
+    {"Lancer", "Launch", "Iniciar", "Starten"},
+    {"Ouvrir le dossier", "Open folder", "Abrir carpeta", "Ordner öffnen"},
+    {"Que veux-tu faire ?", "What do you want to do?", "¿Qué quieres hacer?", "Was möchtest du tun?"},
+    {"Lancement impossible", "Could not launch", "No se pudo iniciar", "Start nicht möglich"},
+    {"Ce fichier n'est pas un homebrew valide, ou il est abîmé.", "This file is not a valid homebrew app, or it is damaged.", "Este archivo no es un homebrew válido o está dañado.", "Diese Datei ist keine gültige Homebrew-App oder beschädigt."},
+    {"NX Storage a été ouvert d'une façon qui ne permet pas de lancer un autre homebrew. Ouvre-le depuis le menu homebrew.", "NX Storage was opened in a way that cannot launch another homebrew app. Open it from the homebrew menu.", "NX Storage se abrió de una forma que no permite iniciar otro homebrew. Ábrelo desde el menú homebrew.", "NX Storage wurde so geöffnet, dass keine andere Homebrew-App gestartet werden kann. Öffne es über das Homebrew-Menü."},
 };
 const char* trIn(int l, int s) { return T[s][l]; }
 const char* tr(int s) { return T[s][g_lang]; }

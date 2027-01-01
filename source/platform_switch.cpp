@@ -236,3 +236,12 @@ u32 platDelete(const Target& t) {
     if (inUse(t.id)) return ERR_RUNNING;
     return g_ns ? nsDeleteApplicationCompletely(t.id) : MAKERESULT(Module_Libnx, LibnxError_NotInitialized);   // jeu + mises à jour + DLC, comme le menu de la console
 }
+
+// ---- Lancement ----
+u32 platLaunchNro(const std::string& path) {
+    std::string p = "sdmc:" + path, arg = "\"" + p + "\"";
+    if (!envHasNextLoad()) return ERR_LOADER;
+    if (p.size() >= 512 || !validNro(path)) return ERR_NRO;      // 512 : limite du chargeur, qui ne la vérifie pas
+    return envSetNextLoad(p.c_str(), arg.c_str());
+}
+u32 platLaunchGame(u64 id) { return appletRequestLaunchApplication(id, nullptr); }

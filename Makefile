@@ -40,7 +40,7 @@ include $(DEVKITPRO)/libnx/switch_rules
 TARGET		:=	NXStorage
 APP_TITLE	:=	NX Storage
 APP_AUTHOR	:=	Homebrew
-APP_VERSION	:=	1.4.1
+APP_VERSION	:=	1.5.0
 ICON		:=	icon.jpg
 BUILD		:=	build
 SOURCES		:=	source

@@ -25,7 +25,7 @@ struct Game {
 };
 
 struct Save { uint64_t id = 0; std::string names[L_COUNT]; uint64_t size = 0; bool sd = false, cache = false; std::vector<uint8_t> icon; };
-struct Brew { std::vector<std::string> parts; std::string name; uint64_t size = 0; bool dir = false; std::vector<uint8_t> icon; };
+struct Brew { std::vector<std::string> parts; std::string name; uint64_t size = 0; bool dir = false; std::vector<uint8_t> icon; std::string nro; };   // nro : chemin à lancer, vide s'il n'y en a pas
 
 enum Cat { C_GAMES, C_PATCH, C_DLC, C_OTHERNX, C_SAVES, C_ALBUM, C_HOMEBREW, C_SYSTEM, C_FILES, C_UNKNOWN, C_COUNT };
 
@@ -61,11 +61,14 @@ bool isProtected(const std::vector<std::string>& parts, const std::string& self)
 std::string joinPath(const std::vector<std::string>& parts);
 
 enum Act { ACT_GAME, ACT_PATH };
-enum : uint32_t { ERR_RUNNING = 0xF0000001, ERR_NOTHING, ERR_PROTECTED };   // refus de l'appli ; le reste vient de la console
+enum : uint32_t { ERR_RUNNING = 0xF0000001, ERR_NOTHING, ERR_PROTECTED, ERR_NRO, ERR_LOADER };   // refus de l'appli ; le reste vient de la console
 struct Target { Act act = ACT_PATH; uint64_t id = 0; std::vector<std::string> parts; bool dir = false; };
 // Fournies par la plateforme.
 uint32_t platDelete(const Target& t);      // 0 = réussi ; seul point d'effacement de l'appli
 std::string platSelf();
+uint32_t platLaunchNro(const std::string& path);   // prépare le .nro, qui démarre quand l'appli se ferme
+uint32_t platLaunchGame(uint64_t id);              // la console ferme l'appli et ouvre le jeu
+bool validNro(const std::string& path);
 bool platListDir(const std::string& path, std::vector<Entry>& out);
 void platLoadGames(Data& d, Progress& p);
 void platSpace(Data& d);

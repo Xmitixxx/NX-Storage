@@ -100,12 +100,14 @@ void App::goBack() {
     }
     side = true;
 }
+void App::showDir(Parts p) { setTab(T_FILES); leaveCat(); side = false; for (size_t i = 1; i <= p.size(); i++) openDir(Parts(p.begin(), p.begin() + i)); }
 void App::activate() {
     if (!count()) return;
     int s = lists[tab].sel;
     if (tab == T_HOME) openCat(cats()[s]);
-    else if (tab == T_BREW) { const Brew& b = data->brew[s]; if (!b.dir) return; Parts p = b.parts; setTab(T_FILES); leaveCat(); for (size_t i = 1; i <= p.size(); i++) openDir(Parts(p.begin(), p.begin() + i)); }
-    else if (tab == T_FILES) { if (files[s].n->dir) { Parts p = files[s].parts; openDir(p); } }
+    else if (tab == T_GAMES) askRun(data->games[s].names[g_lang], "", data->games[s].id, {});
+    else if (tab == T_BREW) { const Brew& b = data->brew[s]; if (b.nro.empty()) showDir(b.parts); else askRun(b.name, b.nro, 0, b.dir ? b.parts : Parts()); }
+    else if (tab == T_FILES) { if (files[s].n->dir) { Parts p = files[s].parts; openDir(p); } else if (isNro(files[s].n->name)) askRun(files[s].n->name, joinPath(files[s].parts), 0, {}); }
     else if (tab == T_SET) {
         int cur = 0; auto v = choices(s, cur); pickRow = s;
         if (v.size() == 2) { applyChoice(s, !cur); return; }
@@ -128,6 +130,20 @@ void App::applyChoice(int row, int i) {
     int cur; if (i < 0 || i >= (int)choices(row, cur).size()) return;
     switch (row) { case 0: set.lang = i - 1; applyLang(set.lang); resort(false); break; case 1: set.theme = i - 1; applyTheme(); break; case 2: set.sort = i; resort(true); break; case 3: set.start = i; break; default: set.hidden = i; rebuildFiles(); lists[T_FILES] = List(); }
     saveErr = !saveSettings(set);
+}
+
+// ---------- Lancement : toujours par un choix, car l'appli se ferme
+void App::askRun(const std::string& title, const std::string& nro, uint64_t game, const Parts& folder) {
+    dTitle = title; runNro = nro; runGame = game; runDir = folder; opts = {tr(S_LAUNCH)}; if (!folder.empty()) opts.push_back(tr(S_OPEN_DIR));
+    opts.push_back(tr(S_CANCEL)); dsel = 0; dlg = D_ACT;
+}
+void App::run(int i) {
+    dlg = D_NONE; if (i == 1 && !runDir.empty()) { showDir(runDir); return; }
+    if (i != 0) return;
+    uint32_t rc = runGame ? platLaunchGame(runGame) : platLaunchNro(runNro);
+    if (!rc) { quit = !runGame; return; }          // pour un jeu, c'est la console qui nous ferme
+    char c[16]; snprintf(c, sizeof c, "0x%X", (unsigned)rc);
+    info(S_RUN_ERR, dTitle, rc == ERR_NRO ? tr(S_E_NRO) : rc == ERR_LOADER ? tr(S_E_LOADER) : std::string(tr(S_E_CODE)) + " " + c + ".");
 }
 
 // ---------- Suppression : confirmation, puis effacement dans un fil séparé
@@ -156,12 +172,12 @@ void App::fail(uint32_t rc) {
 }
 // Confirmation : 0 = Annuler (par défaut), 1 = Supprimer.
 void App::handleDlg(const Input& in) {
-    int n = dlg == D_PICK ? (int)opts.size() : dlg == D_CONFIRM ? 2 : 1;
+    int n = dlg == D_PICK || dlg == D_ACT ? (int)opts.size() : dlg == D_CONFIRM ? 2 : 1;
     if (in.up || in.left) dsel = std::max(0, dsel - 1);
     if (in.down || in.right) dsel = std::min(n - 1, dsel + 1);
     if (in.b) { dlg = D_NONE; return; }
     if (!in.a) return;
-    if (dlg == D_PICK) { dlg = D_NONE; applyChoice(pickRow, dsel); } else if (dlg == D_CONFIRM && dsel == 1) confirm(); else dlg = D_NONE;
+    if (dlg == D_ACT) run(dsel); else if (dlg == D_PICK) { dlg = D_NONE; applyChoice(pickRow, dsel); } else if (dlg == D_CONFIRM && dsel == 1) confirm(); else dlg = D_NONE;
 }
 
 // ---------- Commandes
@@ -325,7 +341,7 @@ void App::drawFooter() {
     if (list) h.push_back({3, "\uE0E3", 0xE0E3, "Y", S_SORT});
     h.push_back({6, "\uE0EF", 0xE0EF, "+", S_QUIT});
     if (data && !side) h.push_back({0, "\uE0E1", 0xE0E1, "B", S_BACK});
-    if (data && (side || (tab != T_GAMES && tab != T_SAVES))) h.push_back({1, "\uE0E0", 0xE0E0, "A", tab == T_SET && !side ? S_CHOOSE : S_OPEN});
+    if (data && (side || tab != T_SAVES)) h.push_back({1, "\uE0E0", 0xE0E0, "A", tab == T_SET && !side ? S_CHOOSE : S_OPEN});
     foot.clear(); rect(30, FOOT, 1220, 1, C.fg); float x = 1236;
     for (size_t i = h.size(); i-- > 0;) {
         int w = button(0, h[i].g, h[i].cp, h[i].b, true) + 9 + textW(tr(h[i].s), 19); x -= w; int bw = button(x, h[i].g, h[i].cp, h[i].b, false);
@@ -341,16 +357,16 @@ static std::vector<std::string> wrap(const std::string& s, int px, int w) {
 }
 void App::drawDlg() {
     dbox.clear(); if (dlg == D_NONE) return;
-    const int w = 760, x = (1280 - w) / 2, in = x + 44, iw = w - 88; bool list = dlg == D_PICK;
+    const int w = 760, x = (1280 - w) / 2, in = x + 44, iw = w - 88; bool list = dlg == D_PICK || dlg == D_ACT;
     std::vector<std::string> body; if (dlg == D_CONFIRM || dlg == D_MSG) body = wrap(dInfo, 20, iw);
-    int nb = list ? (int)opts.size() : 0, hd = 84, h = list ? hd + nb * 62 + 14 : dlg == D_BUSY ? 176 : 136 + (int)body.size() * 30 + 88, y = (720 - h) / 2;
+    int nb = list ? (int)opts.size() : 0, hd = dlg == D_ACT ? 116 : 84, h = list ? hd + nb * 62 + 14 : dlg == D_BUSY ? 176 : 136 + (int)body.size() * 30 + 88, y = (720 - h) / 2;
     rect(0, 0, 1280, 720, C.shade); rrect(x, y, w, h, 4, C.bg);
-    int head = dlg == D_PICK ? SET_STR[pickRow] : dlg == D_CONFIRM ? S_SURE : dlg == D_BUSY ? S_BUSY : dHead;
+    int head = dlg == D_PICK ? SET_STR[pickRow] : dlg == D_ACT ? S_WHAT : dlg == D_CONFIRM ? S_SURE : dlg == D_BUSY ? S_BUSY : dHead;
     text(in, y + 54, 25, C.fg, tr(head), LEFT, iw);
     if (dlg != D_PICK) { std::string sz = dlg == D_CONFIRM ? fmtSize(dSize) : ""; int sw = sz.empty() ? 0 : textW(sz, 20) + 24; text(in, y + 92, 20, C.dim, dTitle, LEFT, iw - sw); if (sw) text(in + iw, y + 92, 20, C.fg, sz, RIGHT); }
     if (dlg == D_BUSY) { text(in, y + 138, 19, C.warn, tr(S_BUSY2)); return; }
     if (list) {
-        int cur = -1; choices(pickRow, cur);
+        int cur = -1; if (dlg == D_PICK) choices(pickRow, cur);
         for (int i = 0; i < nb; i++) rect(in, y + hd + i * 62, iw, 1, C.line);
         for (int i = 0; i < nb; i++) {
             int by = y + hd + i * 62; if (i == dsel) cursor(in - 12, by, iw + 24, 62);
